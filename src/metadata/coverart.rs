@@ -133,7 +133,6 @@ impl CoverArtHttpClient for ReqwestCoverArtHttpClient {
             let status_code = resp.status().as_u16();
             if is_musicbrainz_url(&current_url)
                 && is_retryable_musicbrainz_status(status_code)
-                && is_retryable_musicbrainz_status(status_code)
                 && mb_retry_count < MB_HTTP_RETRY_MAX_RETRIES
             {
                 let retry_after = resp
