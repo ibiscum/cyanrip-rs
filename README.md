@@ -27,7 +27,7 @@ See [docs/logging.md](docs/logging.md) for details.
 
 For every PR, update docs as part of the same change set:
 
-1. Always update [docs/CHANGELOG.md](docs/CHANGELOG.md) with a short entry describing what changed.
+1. Always update [CHANGELOG.md](CHANGELOG.md) for user-facing release notes and [docs/migration-changelog.md](docs/migration-changelog.md) for migration-internal details.
 2. If milestone/checklist status changes, update [MIGRATION_PLAN.md](MIGRATION_PLAN.md) and [docs/COMPLETED_STEPS.md](docs/COMPLETED_STEPS.md).
 3. If parity scope, status, or accepted differences change, update [PARITY_MATRIX.md](PARITY_MATRIX.md) and [docs/PARITY_NOTES.md](docs/PARITY_NOTES.md).
 4. If CLI defaults/validation/errors or special-flow behavior changes, update [CLI_BEHAVIOR_FREEZE.md](CLI_BEHAVIOR_FREEZE.md) and related CLI tests.

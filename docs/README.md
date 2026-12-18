@@ -5,7 +5,7 @@ This folder tracks migration progress, completed changes, and upcoming implement
 Documents:
 - [COMPLETED_STEPS.md](COMPLETED_STEPS.md): finished milestones, subtopics, and implementation highlights.
 - [NEXT_STEPS.md](NEXT_STEPS.md): prioritized next tasks from the migration roadmap.
-- [CHANGELOG.md](CHANGELOG.md): chronological log of migration changes in this Rust repository.
+- [migration-changelog.md](migration-changelog.md): chronological log of migration changes in this Rust repository.
 - [PARITY_NOTES.md](PARITY_NOTES.md): parity-focused notes and currently accepted differences.
 - [ARCHITECTURE_CONTEXT_MAPPING.md](ARCHITECTURE_CONTEXT_MAPPING.md): mapping of upstream `cyanrip_ctx` responsibilities to Rust structures and flow boundaries.
 - [OUTPUTROOT_OPTION_FLOW.md](OUTPUTROOT_OPTION_FLOW.md): resolution order and precedence details for `-B/--output-root` and `CYANRIP_RS_OUTPUT_ROOT`.

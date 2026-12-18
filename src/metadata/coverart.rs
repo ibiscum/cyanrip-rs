@@ -1,8 +1,39 @@
 use async_trait::async_trait;
+use std::time::Duration;
 
 use crate::CoverArtLookupSize;
+use crate::metadata::musicbrainz::{is_musicbrainz_url, throttle_musicbrainz_request};
 
 const COVERART_DB_URL_BASE: &str = "http://coverartarchive.org/release";
+const MB_HTTP_RETRY_MAX_RETRIES: u32 = 4;
+const MB_HTTP_RETRY_INITIAL_DELAY_SECS: u64 = 10;
+const MB_HTTP_REDIRECT_MAX_HOPS: u8 = 5;
+
+fn mb_retry_delay(retry_index: u32) -> Duration {
+    Duration::from_secs(MB_HTTP_RETRY_INITIAL_DELAY_SECS.saturating_mul(1u64 << retry_index))
+}
+
+fn retry_after_delay_secs(value: &str) -> Option<u64> {
+    let trimmed = value.trim();
+    if let Ok(secs) = trimmed.parse::<u64>() {
+        return Some(secs);
+    }
+    let date = chrono::DateTime::parse_from_rfc2822(trimmed).ok()?;
+    let now = chrono::Utc::now();
+    let delta = date.with_timezone(&chrono::Utc) - now;
+    if delta.num_seconds() <= 0 {
+        return Some(0);
+    }
+    Some(delta.num_seconds() as u64)
+}
+
+#[cfg(not(test))]
+async fn sleep_before_retry(delay: Duration) {
+    tokio::time::sleep(delay).await;
+}
+
+#[cfg(test)]
+async fn sleep_before_retry(_delay: Duration) {}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverArtImage {
@@ -46,7 +77,11 @@ pub struct ReqwestCoverArtHttpClient {
 impl Default for ReqwestCoverArtHttpClient {
     fn default() -> Self {
         Self {
-            client: reqwest::Client::new(),
+            client: reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .build()
+                .unwrap_or_else(|e| panic!("failed to construct reqwest client: {e}")),
         }
     }
 }
@@ -54,33 +89,85 @@ impl Default for ReqwestCoverArtHttpClient {
 #[async_trait]
 impl CoverArtHttpClient for ReqwestCoverArtHttpClient {
     async fn get(&self, url: &str, user_agent: &str) -> Result<CoverArtResponse, CoverArtError> {
-        let resp = self
-            .client
-            .get(url)
-            .header(reqwest::header::USER_AGENT, user_agent)
-            .send()
-            .await
-            .map_err(|e| CoverArtError::Http(e.to_string()))?;
+        let mut current_url = url.to_string();
+        let mut redirect_count = 0u8;
+        let mut mb_retry_count = 0u32;
 
-        let status_code = resp.status().as_u16();
-        let content_type = resp
-            .headers()
-            .get(reqwest::header::CONTENT_TYPE)
-            .and_then(|v| v.to_str().ok())
-            .map(ToString::to_string);
-        let final_url = resp.url().to_string();
-        let body = resp
-            .bytes()
-            .await
-            .map_err(|e| CoverArtError::Http(e.to_string()))?
-            .to_vec();
+        loop {
+            if is_musicbrainz_url(&current_url) {
+                throttle_musicbrainz_request(&current_url).await;
+            }
 
-        Ok(CoverArtResponse {
-            status_code,
-            content_type,
-            final_url,
-            body,
-        })
+            let resp = self
+                .client
+                .get(&current_url)
+                .header(reqwest::header::USER_AGENT, user_agent)
+                .send()
+                .await
+                .map_err(|e| CoverArtError::Http(e.to_string()))?;
+
+            if resp.status().is_redirection() {
+                if redirect_count >= MB_HTTP_REDIRECT_MAX_HOPS {
+                    return Err(CoverArtError::Http(
+                        "too many redirects while requesting cover art".to_string(),
+                    ));
+                }
+                let location = resp
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .and_then(|v| v.to_str().ok())
+                    .ok_or_else(|| {
+                        CoverArtError::Http("redirect without Location header".to_string())
+                    })?;
+                let next_url = reqwest::Url::parse(&current_url)
+                    .and_then(|base| base.join(location))
+                    .map_err(|e| CoverArtError::Http(e.to_string()))?;
+                current_url = next_url.to_string();
+                redirect_count = redirect_count.saturating_add(1);
+                continue;
+            }
+
+            let status_code = resp.status().as_u16();
+            if is_musicbrainz_url(&current_url)
+                && (status_code == 429 || status_code == 503)
+                && mb_retry_count < MB_HTTP_RETRY_MAX_RETRIES
+            {
+                let retry_after = resp
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(retry_after_delay_secs)
+                    .map(Duration::from_secs);
+                let mut delay = mb_retry_delay(mb_retry_count);
+                if let Some(retry_after_delay) = retry_after
+                    && retry_after_delay > delay
+                {
+                    delay = retry_after_delay;
+                }
+                mb_retry_count = mb_retry_count.saturating_add(1);
+                sleep_before_retry(delay).await;
+                continue;
+            }
+
+            let content_type = resp
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .map(ToString::to_string);
+            let final_url = resp.url().to_string();
+            let body = resp
+                .bytes()
+                .await
+                .map_err(|e| CoverArtError::Http(e.to_string()))?
+                .to_vec();
+
+            return Ok(CoverArtResponse {
+                status_code,
+                content_type,
+                final_url,
+                body,
+            });
+        }
     }
 }
 
@@ -241,7 +328,7 @@ impl Default for CoverArtService<ReqwestCoverArtHttpClient> {
         Self::new(
             ReqwestCoverArtHttpClient::default(),
             COVERART_DB_URL_BASE,
-            "cyanrip-rs/0.1",
+            crate::APP_HTTP_USER_AGENT,
         )
     }
 }
@@ -264,7 +351,10 @@ mod tests {
         let server = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/release/rel-1/front"))
-            .and(header("user-agent", "cyanrip-rs-test/0.1"))
+            .and(header(
+                "user-agent",
+                "cyanrip-rs-test/0.1 (https://example.test/contact)",
+            ))
             .respond_with(
                 ResponseTemplate::new(200)
                     .append_header("content-type", "image/jpeg")
@@ -287,7 +377,7 @@ mod tests {
         let svc = CoverArtService::new(
             ReqwestCoverArtHttpClient::default(),
             format!("{}/release", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         svc.fill_release_coverart(
@@ -324,7 +414,7 @@ mod tests {
         let svc = CoverArtService::new(
             ReqwestCoverArtHttpClient::default(),
             format!("{}/release", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         svc.fill_release_coverart(
@@ -355,7 +445,7 @@ mod tests {
         let svc = CoverArtService::new(
             ReqwestCoverArtHttpClient::default(),
             format!("{}/release", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         svc.fill_release_coverart(
@@ -397,7 +487,7 @@ mod tests {
         let svc = CoverArtService::new(
             ReqwestCoverArtHttpClient::default(),
             format!("{}/release", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         svc.fill_release_coverart(

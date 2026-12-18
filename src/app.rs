@@ -44,7 +44,8 @@ const DEFAULT_SYNTHETIC_FRAME_COUNT: usize = 32;
 const FIND_OFFSET_INITIAL_RADIUS_FRAMES: usize = 6;
 
 #[cfg(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys"))]
-use crate::metadata::accurip::{AccuRipDbEntry, find_accurip_confidence};
+use crate::metadata::accurip::AccuRipDbEntry;
+use crate::metadata::accurip::find_accurip_confidence;
 #[cfg(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys"))]
 use tokio::runtime::Builder as TokioRuntimeBuilder;
 
@@ -535,7 +536,7 @@ fn run_info_only_mode(settings: &Settings) -> Result<String, RunWorkflowError> {
         let service = MusicBrainzService::new(
             ReqwestMusicBrainzHttpClient::default(),
             "https://musicbrainz.org",
-            "cyanrip-rs/0.1",
+            crate::APP_HTTP_USER_AGENT,
         );
 
         match runtime.block_on(service.lookup_release(
@@ -602,7 +603,6 @@ fn accurip_v1_checksum(frame: &[u8]) -> u32 {
     sum
 }
 
-#[cfg(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys"))]
 fn all_checksums_from_pcm(
     pcm: &PcmTrackData,
     is_first_track: bool,
@@ -628,6 +628,7 @@ fn disabled_checksum_result() -> crate::fun512::ChecksumResult {
     }
 }
 
+#[cfg(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys"))]
 fn accurip_v1_checksum_pcm(pcm: &PcmTrackData, is_first_track: bool, is_last_track: bool) -> u32 {
     all_checksums_from_pcm(pcm, is_first_track, is_last_track).accurip_checksum_v1
 }
@@ -1842,7 +1843,7 @@ fn run_cue_only_mode(settings: &Settings) -> Result<String, RunWorkflowError> {
         let service = MusicBrainzService::new(
             ReqwestMusicBrainzHttpClient::default(),
             "https://musicbrainz.org",
-            "cyanrip-rs/0.1",
+            crate::APP_HTTP_USER_AGENT,
         );
 
         match runtime.block_on(service.lookup_release(
@@ -3855,7 +3856,7 @@ fn run_full_rip_from_selected_source(settings: &Settings) -> Result<String, RunW
         None
     };
     #[cfg(not(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys")))]
-    let mut native_paranoia_reader = None::<&mut ()>;
+    let _native_paranoia_reader = None::<&mut ()>;
     let image_toc_overrides = match source {
         FullRipSource::Image => {
             let map = image_toc_overrides_from_settings(settings, default_frame_count);
@@ -3887,6 +3888,8 @@ fn run_full_rip_from_selected_source(settings: &Settings) -> Result<String, RunW
 
     #[cfg(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys"))]
     let mut metadata_flow: Option<MetadataFlowResult> = None;
+    #[cfg(not(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys")))]
+    let metadata_flow: Option<MetadataFlowResult> = None;
 
     #[cfg(all(target_os = "linux", feature = "cdda", feature = "backend-libcdio-sys"))]
     {
@@ -3928,12 +3931,12 @@ fn run_full_rip_from_selected_source(settings: &Settings) -> Result<String, RunW
             let mb_service = MusicBrainzService::new(
                 ReqwestMusicBrainzHttpClient::default(),
                 "https://musicbrainz.org",
-                "cyanrip-rs/0.1",
+                crate::APP_HTTP_USER_AGENT,
             );
             let cover_service = CoverArtService::new(
                 ReqwestCoverArtHttpClient::default(),
                 "http://coverartarchive.org/release",
-                "cyanrip-rs/0.1",
+                crate::APP_HTTP_USER_AGENT,
             );
             let ar_service = AccuRipService::default();
             let initial_cover_arts = initial_cover_arts_from_settings(settings, false)?;
