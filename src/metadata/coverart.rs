@@ -16,7 +16,6 @@ fn mb_retry_delay(retry_index: u32) -> Duration {
 fn is_retryable_musicbrainz_status(status_code: u16) -> bool {
     matches!(status_code, 429 | 502 | 503)
 }
-
 fn retry_after_delay_secs(value: &str) -> Option<u64> {
     let trimmed = value.trim();
     if let Ok(secs) = trimmed.parse::<u64>() {
