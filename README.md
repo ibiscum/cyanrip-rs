@@ -13,6 +13,26 @@ cargo run --features "backend-libcdio-sys paranoia cdda" -- -s 103 -B ~/rips
 
 When `-B` is provided, it takes precedence over `CYANRIP_RS_OUTPUT_ROOT`.
 
+## Build and install with CDDA features
+
+Build an optimized release binary with the physical-drive backend and paranoia path:
+
+```bash
+cargo build --release --features "backend-libcdio-sys paranoia cdda"
+```
+
+Install the local project with the same feature set:
+
+```bash
+cargo install --path . --features "backend-libcdio-sys paranoia cdda"
+```
+
+Run directly from Cargo with those features:
+
+```bash
+cargo run --features "backend-libcdio-sys paranoia cdda" -- -o flac -s 103 -D "{album_artist} - {album}" -B ~/Musik
+```
+
 ## Diagnostic Logging
 
 Diagnostic warnings/errors (e.g. MusicBrainz retry/failure, paranoia non-convergence, output filename collisions) are emitted via the `log`/`env_logger` crates and shown by default. Control verbosity with `RUST_LOG`:

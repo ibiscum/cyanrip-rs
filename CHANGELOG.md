@@ -14,13 +14,16 @@ All notable user-facing changes to this project are documented in this file.
 - Restored normal rip startup behavior for CDDA-enabled runs after recent metadata/rate-limit work.
 - Hardened MusicBrainz client behavior:
   - explicit redirect/retry control
-  - 429/503 backoff with `Retry-After` support
+  - 429/502/503 backoff with `Retry-After` support
   - pacing for MusicBrainz-hosted request paths
+- Extended Cover Art's MusicBrainz redirect handling to also retry transient HTTP `502 Bad Gateway` responses (in addition to `429`/`503`).
 - Added persistent MusicBrainz DiscID metadata caching with robust locking/pruning and graceful fallback when cache I/O fails.
 
 ### Tests
 - Added regression coverage for:
   - 429 retry handling
+  - 502 retry handling
+  - Cover Art MusicBrainz retry-status classification including 502
   - cache reuse
   - expired-cache refresh
   - oversized-cache pruning

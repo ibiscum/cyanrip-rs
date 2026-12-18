@@ -1,5 +1,12 @@
 # Migration Changelog
 
+## 2026-12-18
+
+### Runtime: Retry MusicBrainz HTTP 502
+- Updated [../src/metadata/musicbrainz.rs](../src/metadata/musicbrainz.rs) retry classification to treat HTTP `502 Bad Gateway` as transient and retryable (alongside existing `429` and `503` handling), using the same exponential backoff and `Retry-After` logic.
+- Added regression test coverage for retry exhaustion on HTTP `502` in [../src/metadata/musicbrainz.rs](../src/metadata/musicbrainz.rs).
+- Extended [../src/metadata/coverart.rs](../src/metadata/coverart.rs) MusicBrainz redirect-path retry classification to include HTTP `502` (alongside `429` and `503`) and added a focused regression test for the status classification helper.
+
 ## 2026-09-05
 
 ### Runtime: Upstream-Style Per-Track Summary After Encoding

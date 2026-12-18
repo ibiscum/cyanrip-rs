@@ -533,7 +533,8 @@ impl MusicBrainzHttpClient for ReqwestMusicBrainzHttpClient {
             }
 
             let status_code = resp.status().as_u16();
-            if (status_code == 429 || status_code == 503) && retry_count < MB_HTTP_RETRY_MAX_RETRIES
+            if (status_code == 429 || status_code == 502 || status_code == 503)
+                && retry_count < MB_HTTP_RETRY_MAX_RETRIES
             {
                 let retry_after = resp
                     .headers()
@@ -1313,6 +1314,38 @@ mod tests {
         match err {
             MusicBrainzError::Http(msg) => {
                 assert!(msg.contains("429 Too Many Requests"), "unexpected: {msg}");
+            }
+            other => panic!("unexpected error: {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn lookup_retries_http_502_up_to_four_times_then_fails() {
+        let server = MockServer::start().await;
+        Mock::given(method("GET"))
+            .and(path("/ws/2/discid/RETRY502"))
+            .and(query_param("inc", MB_INC))
+            .and(query_param("fmt", "json"))
+            .respond_with(ResponseTemplate::new(502))
+            .expect(5)
+            .mount(&server)
+            .await;
+
+        let http = ReqwestMusicBrainzHttpClient::default();
+        let svc = MusicBrainzService::new(
+            http,
+            server.uri(),
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
+        );
+
+        let err = svc
+            .lookup_release("RETRY502", Some(&ReleaseSelection::Index(1)), 0, 99)
+            .await
+            .expect_err("502 should fail after retries are exhausted");
+
+        match err {
+            MusicBrainzError::Http(msg) => {
+                assert!(msg.contains("502 Bad Gateway"), "unexpected: {msg}");
             }
             other => panic!("unexpected error: {other:?}"),
         }

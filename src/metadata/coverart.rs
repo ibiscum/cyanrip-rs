@@ -13,6 +13,10 @@ fn mb_retry_delay(retry_index: u32) -> Duration {
     Duration::from_secs(MB_HTTP_RETRY_INITIAL_DELAY_SECS.saturating_mul(1u64 << retry_index))
 }
 
+fn is_retryable_musicbrainz_status(status_code: u16) -> bool {
+    matches!(status_code, 429 | 502 | 503)
+}
+
 fn retry_after_delay_secs(value: &str) -> Option<u64> {
     let trimmed = value.trim();
     if let Ok(secs) = trimmed.parse::<u64>() {
@@ -129,7 +133,7 @@ impl CoverArtHttpClient for ReqwestCoverArtHttpClient {
 
             let status_code = resp.status().as_u16();
             if is_musicbrainz_url(&current_url)
-                && (status_code == 429 || status_code == 503)
+                && is_retryable_musicbrainz_status(status_code)
                 && mb_retry_count < MB_HTTP_RETRY_MAX_RETRIES
             {
                 let retry_after = resp
@@ -519,5 +523,13 @@ mod tests {
         assert!(string_is_url("gopher://a"));
         assert!(string_is_url("telnet://a"));
         assert!(!string_is_url("/tmp/file.jpg"));
+    }
+
+    #[test]
+    fn musicbrainz_retry_statuses_include_502() {
+        assert!(is_retryable_musicbrainz_status(429));
+        assert!(is_retryable_musicbrainz_status(502));
+        assert!(is_retryable_musicbrainz_status(503));
+        assert!(!is_retryable_musicbrainz_status(500));
     }
 }
