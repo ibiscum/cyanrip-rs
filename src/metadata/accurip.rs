@@ -193,7 +193,7 @@ impl Default for AccuRipService<ReqwestAccuRipHttpClient> {
         Self::new(
             ReqwestAccuRipHttpClient::default(),
             ACCURIP_DB_BASE_URL,
-            "cyanrip-rs/0.1",
+            crate::APP_HTTP_USER_AGENT,
         )
     }
 }
@@ -549,7 +549,10 @@ mod tests {
 
         Mock::given(method("GET"))
             .and(path(exp_path.as_str()))
-            .and(header("user-agent", "cyanrip-rs-test/0.1"))
+            .and(header(
+                "user-agent",
+                "cyanrip-rs-test/0.1 (https://example.test/contact)",
+            ))
             .respond_with(ResponseTemplate::new(404))
             .mount(&server)
             .await;
@@ -557,7 +560,7 @@ mod tests {
         let svc = AccuRipService::new(
             ReqwestAccuRipHttpClient::default(),
             format!("{}/db", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         let out = svc
@@ -590,7 +593,10 @@ mod tests {
 
         Mock::given(method("GET"))
             .and(path(expected_path.as_str()))
-            .and(header("user-agent", "cyanrip-rs-test/0.1"))
+            .and(header(
+                "user-agent",
+                "cyanrip-rs-test/0.1 (https://example.test/contact)",
+            ))
             .respond_with(
                 ResponseTemplate::new(200)
                     .append_header("content-type", "application/octet-stream")
@@ -602,7 +608,7 @@ mod tests {
         let svc = AccuRipService::new(
             ReqwestAccuRipHttpClient::default(),
             format!("{}/db", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         let out = svc
@@ -646,7 +652,7 @@ mod tests {
         let svc = AccuRipService::new(
             ReqwestAccuRipHttpClient::default(),
             format!("{}/db", server.uri()),
-            "cyanrip-rs-test/0.1",
+            "cyanrip-rs-test/0.1 (https://example.test/contact)",
         );
 
         let out = svc

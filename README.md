@@ -13,6 +13,26 @@ cargo run --features "backend-libcdio-sys paranoia cdda" -- -s 103 -B ~/rips
 
 When `-B` is provided, it takes precedence over `CYANRIP_RS_OUTPUT_ROOT`.
 
+## Build and install with CDDA features
+
+Build an optimized release binary with the physical-drive backend and paranoia path:
+
+```bash
+cargo build --release --features "backend-libcdio-sys paranoia cdda"
+```
+
+Install the local project with the same feature set:
+
+```bash
+cargo install --path . --features "backend-libcdio-sys paranoia cdda"
+```
+
+Run directly from Cargo with those features:
+
+```bash
+cargo run --features "backend-libcdio-sys paranoia cdda" -- -o flac -s 103 -D "{album_artist} - {album}" -B ~/Musik
+```
+
 ## Diagnostic Logging
 
 Diagnostic warnings/errors (e.g. MusicBrainz retry/failure, paranoia non-convergence, output filename collisions) are emitted via the `log`/`env_logger` crates and shown by default. Control verbosity with `RUST_LOG`:
@@ -27,7 +47,7 @@ See [docs/logging.md](docs/logging.md) for details.
 
 For every PR, update docs as part of the same change set:
 
-1. Always update [docs/CHANGELOG.md](docs/CHANGELOG.md) with a short entry describing what changed.
+1. Always update [CHANGELOG.md](CHANGELOG.md) for user-facing release notes and [docs/migration-changelog.md](docs/migration-changelog.md) for migration-internal details.
 2. If milestone/checklist status changes, update [MIGRATION_PLAN.md](MIGRATION_PLAN.md) and [docs/COMPLETED_STEPS.md](docs/COMPLETED_STEPS.md).
 3. If parity scope, status, or accepted differences change, update [PARITY_MATRIX.md](PARITY_MATRIX.md) and [docs/PARITY_NOTES.md](docs/PARITY_NOTES.md).
 4. If CLI defaults/validation/errors or special-flow behavior changes, update [CLI_BEHAVIOR_FREEZE.md](CLI_BEHAVIOR_FREEZE.md) and related CLI tests.

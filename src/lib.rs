@@ -1,6 +1,11 @@
 pub const MAX_TRACKS: usize = 198;
 pub const MAX_OUTPUTS: usize = 32;
 pub const MAX_PARANOIA_LEVEL: i32 = 3;
+pub const APP_HTTP_USER_AGENT: &str = concat!(
+    "cyanrip-rs/",
+    env!("CARGO_PKG_VERSION"),
+    " (https://github.com/ibiscum/cyanrip-rs)"
+);
 const CD_FRAMESIZE_RAW_DIV4: i32 = 588;
 
 pub mod app;
