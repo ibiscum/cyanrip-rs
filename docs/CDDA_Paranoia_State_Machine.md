@@ -214,9 +214,9 @@ Additional app-level regression coverage in src/app.rs:
 - paranoia_precheck_treats_retry_limit_as_failure
 - accurip_pcm_checksum_matches_word_weighted_formula
 
-## Migration Wiring Steps
+## Migration Wiring Status
 
-1. Introduce CDDA frame reader traits that emit state-machine events.
-2. Implement image-backed reader for deterministic CI replay and fault injection.
-3. Add Linux physical-reader backend and map runtime callbacks into the same events.
-4. Add differential regression tests vs cyanrip for selected damaged-disc scenarios.
+- [x] Introduced CDDA frame-reader traits that emit state-machine events.
+- [x] Implemented image-backed reader for deterministic CI replay and fault injection.
+- [x] Added Linux physical-reader backend and mapped runtime callbacks into the same events.
+- [ ] Add differential regression tests vs cyanrip for selected damaged-disc scenarios (pending).
